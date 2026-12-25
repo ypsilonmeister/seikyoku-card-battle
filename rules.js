@@ -105,11 +105,11 @@ function resolveEvent(game, id) {
     case 'evNitpick': game.addResource(O, 'support', -1); game.addResource(R, 'support', 1); break;
     case 'evNoPlan': game.addResource(O, 'support', -2); break;
     case 'evLateNotice': game.addResource(O, 'support', -1); addShared(game, 'stability', -1); break;
-    case 'evBunshun': {
+    case 'evScoop': {
       const t = R.resources.support >= O.resources.support ? R : O;
       game.addResource(t, 'support', -3); addShared(game, 'stability', -1); break;
     }
-    case 'evBunshunMiss': {
+    case 'evScoopMiss': {
       const t = R.resources.support <= O.resources.support ? R : O;
       game.addResource(t, 'support', 2); break;
     }

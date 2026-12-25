@@ -170,15 +170,15 @@ function buildCards() {
   EV('evNoMemory', '記憶にございません',     '【速報】証人喚問、答弁は「記憶にございません」の連発');
   EV('evFaction',  '派閥の足の引っ張り合い', '【速報】総裁選前倒しの観測気球');
   EV('evRambling', '答弁の迷走',             '【速報】首相、聞かれていないことに3回答える');
-  EV('evTax',      '増税まっしぐら',         '【速報】「増税メガネ」のあだ名が定着');
+  EV('evTax',      '増税まっしぐら',         '【速報】首相に「歩く増税」のあだ名が定着');
   EV('evBoomerang','ブーメラン',             '【速報】野党の追及、過去の自党の発言がそのまま証拠に');
   EV('evBoycott',  '審議拒否',               '【速報】プラカードを掲げて退席、審議は空転 世論は冷ややか');
   EV('evSpat',     '共闘の内輪もめ',         '【速報】野党党首同士、SNSで応酬');
   EV('evNitpick',  '揚げ足取り',             '【速報】本日の追及は漢字の読み間違いのみ');
   EV('evNoPlan',   '対案なき批判',           '【速報】「反対」の唱和で委員会が終了');
   EV('evLateNotice','質問通告の遅れ',        '【速報】通告は深夜、官僚の待機が報道される');
-  EV('evBunshun',  '文春砲',                 '【速報】文春砲、今週は支持率リード側を直撃');
-  EV('evBunshunMiss','文春砲は誤報だった',   '【速報】先週の記事は誤報と判明 撃たれた側に同情票');
+  EV('evScoop',  '週刊誌砲',                 '【速報】週刊誌砲、今週は支持率リード側を直撃');
+  EV('evScoopMiss','週刊誌砲は誤報だった',   '【速報】先週の記事は誤報と判明 撃たれた側に同情票');
   EV('evDisaster', '大災害の発生',           '【速報】大規模な災害が発生 対応に追われる');
   EV('evEconomy',  '景気の追い風',           '【速報】景気指標が改善 政権の手柄とは限らないが数字は味方');
   for (const k in ART) {
@@ -203,7 +203,7 @@ function buildDeckIds(playerId) { return expand(DECK_RECIPE[playerId]); }
 function buildEventIds() {
   return ['evGaffe','evSlush','evNoMemory','evFaction','evRambling','evTax',
     'evBoomerang','evBoycott','evSpat','evNitpick','evNoPlan','evLateNotice',
-    'evBunshun','evBunshunMiss','evDisaster','evEconomy'];
+    'evScoop','evScoopMiss','evDisaster','evEconomy'];
 }
 
 const exported = { buildCards: buildCards, buildDeckIds: buildDeckIds, buildEventIds: buildEventIds };
