@@ -22,6 +22,7 @@
 - `cards.js` — カードと出来事のデータ
 - `index.html` — 対戦画面（エンジン repo の template/battle-screen が骨格。スマホでスクロールなしがシリーズ共通要件）
 - `sim.js` — 自動対戦の測定（`node sim.js 300`）
+- `ui-smoke.js` — 対戦画面の操作を代替 DOM で最後まで通す確認（`node ui-smoke.js`、見た目は対象外）
 
 ## 設計資料
 

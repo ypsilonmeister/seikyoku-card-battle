@@ -302,9 +302,9 @@ function render() {
   document.querySelectorAll("#my-hand .card").forEach(el => {
     el.onclick = () => { if (!el.classList.contains("unplayable")) uiPlay(el.dataset.uid); };
   });
-  const head = $("stage .head");
+  const head = document.querySelector("#stage .head");
   head.textContent = headline; head.className = "head" + (headlineEv ? " ev" : "");
-  $("stage .latest").innerHTML = logLines.slice(-3).join("<br>");
+  document.querySelector("#stage .latest").innerHTML = logLines.slice(-3).join("<br>");
   $("end-turn").disabled = busy || game.state.over || game.currentPlayer().id !== PLAYER || s.finalChoice >= 1;
   $("final-choice").style.display = (s.finalChoice >= 1 && PLAYER === "R" && !game.state.over) ? "flex" : "none";
   $("status").textContent = game.state.over ? resultText()
