@@ -41,7 +41,7 @@
   .fchip.empty { opacity: .55; }
   #battlebar { display: flex; gap: 6px; align-items: stretch; }
   #stage { flex: 1 1 auto; min-width: 0; background: rgba(26,31,40,.92); border: 1px solid rgba(201,162,75,.45); border-radius: 12px; padding: 6px 10px; min-height: 58px; }
-  #stage .head { font-size: 19px; font-weight: 800; color: #f6e3a8; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #stage .head { font-size: 19px; font-weight: 800; color: #f6e3a8; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
   #stage .head.ev { color: #ff9d5c; }
   #stage .latest { font-size: 11px; color: #c3baa8; max-height: 36px; overflow-y: auto; line-height: 1.4; margin-top: 2px; }
   .bb-actions { display: flex; flex-direction: column; gap: 4px; }
@@ -88,6 +88,7 @@
   @media (max-width: 639px) {
     .avatar { width: 40px; height: 40px; font-size: 16px; }
     #stage .head { font-size: 15px; }
+    #stage .head.ev { font-size: 13px; }
     #stage { min-height: 50px; }
     .card { width: 92px; min-height: 96px; }
     .sub { display: none; }
@@ -306,7 +307,9 @@ function render() {
   $("stage .latest").innerHTML = logLines.slice(-3).join("<br>");
   $("end-turn").disabled = busy || game.state.over || game.currentPlayer().id !== PLAYER || s.finalChoice >= 1;
   $("final-choice").style.display = (s.finalChoice >= 1 && PLAYER === "R" && !game.state.over) ? "flex" : "none";
-  $("status").textContent = game.state.over ? resultText() : (game.currentPlayer().id === PLAYER ? "あなたの手番です" : "相手の手番です");
+  $("status").textContent = game.state.over ? resultText()
+    : (s.finalChoice >= 1 && PLAYER === "R") ? "不信任が可決されました。総辞職か解散かを選んでください"
+    : (game.currentPlayer().id === PLAYER ? "あなたの手番です" : "相手の手番です");
   if (game.state.over) showResult();
 }
 function resultText() {
@@ -369,7 +372,8 @@ $("end-turn").onclick = () => {
   endCurrentTurn(); // -> opponent event phase (may already end the game)
   if (!game.state.over && game.state.shared.resources.finalChoice >= 1 && PLAYER === "O") { cpuFinalChoice(); }
   render();
-  if (game.state.over) { busy = false; render(); return; }
+  // 与党プレイヤーの最終選択が出たら、CPU の手番を進めずに待つ（どちらを選んでも終局する）
+  if (game.state.over || game.state.shared.resources.finalChoice >= 1) { busy = false; render(); return; }
   toMainPhase();
   setTimeout(() => {
     cpuTurn();
