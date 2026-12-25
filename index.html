@@ -58,11 +58,14 @@
   .card.tC .badge { background: #2a5444; } .card.tR .badge { background: #38465c; } .card.tO .badge { background: #9e2a2b; }
   .card .cost { width: 24px; height: 24px; border-radius: 50%; background: #1d232b; border: 1px solid #c9a24b; color: #ebd07f; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
   .card-title { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 900; font-size: 12.5px; color: #1b1712; }
-  .card-art { height: 52px; border-radius: 6px; margin: 3px 0; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(0,0,0,.3); }
-  .card-art span { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 900; font-size: 23px; letter-spacing: .28em; text-indent: .28em; color: rgba(255,255,255,.93); text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+  .card-art { height: 52px; border-radius: 6px; margin: 3px 0; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(0,0,0,.3); position: relative; overflow: hidden; }
+  .card-art::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.06) 0 6px, rgba(255,255,255,0) 6px 12px); }
+  .card-art span { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 900; font-size: 23px; letter-spacing: .28em; text-indent: .28em; color: rgba(255,255,255,.93); text-shadow: 0 1px 4px rgba(0,0,0,.55); position: relative; z-index: 1; }
   .tC .card-art { background: linear-gradient(135deg, #2a5444, #12291f); }
   .tR .card-art { background: linear-gradient(135deg, #38465c, #171f2c); }
   .tO .card-art { background: linear-gradient(135deg, #9e2a2b, #4d1214); }
+  .avatar.R { background: linear-gradient(135deg, #38465c, #171f2c); border-color: #7d94b8; }
+  .avatar.O { background: linear-gradient(135deg, #9e2a2b, #4d1214); border-color: #d98a8a; }
   .card-text { font-size: 10.5px; line-height: 1.35; color: #3a3329; margin: 2px 0 0; }
   .card.ur { background: linear-gradient(165deg, #2e230e, #171106); border-color: #c9a24b; }
   .card.ur .card-title { color: #f4d782; } .card.ur .card-text { color: #e8dfc2; }
@@ -261,7 +264,7 @@ function badges(p) {
 function panelHTML(p, isMe) {
   const turn = game.currentPlayer().id === p.id && !game.state.over;
   const b = badges(p);
-  return '<div class="prow"><div class="avatar' + (turn ? " turn-on" : "") + '">' + (p.id === "R" ? "与" : "野") + '</div>'
+  return '<div class="prow"><div class="avatar ' + p.id + (turn ? " turn-on" : "") + '">' + (p.id === "R" ? "与" : "野") + '</div>'
     + '<div><div class="pname">' + (p.id === "R" ? "与党（" + "52議席）" : "野党（48議席）") + (isMe ? " ― あなた" : " ― CPU") + '</div>'
     + '<div class="pstats"><span data-metric="' + p.id + ':support">支持率 <b>' + p.resources.support + '</b></span>' + bar(p.resources.support, 20, "#4da3ff")
     + '<span>手札 ' + p.zones.hand.length + '枚</span>'
@@ -291,7 +294,7 @@ function render() {
         return '<button type="button" class="card t' + def.type + (def.ur ? " ur" : "") + (ok ? "" : " unplayable") + '" data-uid="' + c.uid + '">'
           + '<span class="card-top"><span class="badge">' + (def.type === "C" ? "共通" : def.type === "R" ? "与党" : "野党") + '</span><span class="cost">' + (def.cost ? def.cost.amount : 0) + "</span></span>"
           + '<span class="card-title">' + def.name + '</span>'
-          + '<span class="card-art"><span>' + (def.glyph || "政") + "</span></span>"
+          + '<span class="card-art" style="background:linear-gradient(135deg,' + (def.artFrom || "#333") + "," + (def.artTo || "#111") + ')"><span>' + (def.glyph || "政") + "</span></span>"
           + '<span class="card-text">' + (def.text || "") + "</span></button>";
       }).join("") + "</div>";
   document.querySelectorAll("#my-hand .card").forEach(el => {

@@ -13,6 +13,36 @@
 
 function cost(n) { return { resource: 'energy', amount: n }; }
 
+// Card art: [glyph, gradient-from, gradient-to]. The screen renders the
+// art band from these three values, so every card has its own face
+// without external image assets. (Raster art can replace this later
+// per card, the same way jinken swapped its art in.)
+const ART = {
+  poll:     ['調', '#3d6fb4', '#16283f'],
+  speech:   ['演', '#b4532a', '#4a2110'],
+  policy:   ['策', '#2a7a6b', '#10332c'],
+  rebuttal: ['反', '#5c5fb4', '#22234a'],
+  media:    ['媒', '#8a6d2f', '#3d2f10'],
+  pledge:   ['約', '#2a8a4a', '#103d20'],
+  negative: ['黒', '#3a3f4a', '#101216'],
+  scandal:  ['醜', '#7a2a4a', '#33101f'],
+  dissolve: ['解', '#c9a24b', '#54420f'],
+  reshuffle:['造', '#4a6b8a', '#1c2a38'],
+  unityChk: ['結', '#2a6b4a', '#0f2b1d'],
+  bill:     ['法', '#2a5444', '#12291f'],
+  answer:   ['弁', '#54687a', '#232e38'],
+  budget:   ['予', '#8a7a2a', '#38300f'],
+  divide:   ['分', '#6b2a7a', '#2b1033'],
+  noconf:   ['否', '#c94b4b', '#4d1214'],
+  pursue:   ['追', '#9e2a2b', '#4d1214'],
+  witness:  ['喚', '#7a4a2a', '#33200f'],
+  scandalP: ['糾', '#8a2a3d', '#380f18'],
+  unite:    ['共', '#2a7a8a', '#0f3038'],
+  adjust:   ['調', '#4a7a5c', '#1d3325'],
+  counter:  ['案', '#2a5c7a', '#0f2733'],
+  debate:   ['論', '#7a2a5c', '#330f27'],
+};
+
 function buildCards() {
   const defs = {
     // --- common ---
@@ -151,6 +181,9 @@ function buildCards() {
   EV('evBunshunMiss','文春砲は誤報だった',   '【速報】先週の記事は誤報と判明 撃たれた側に同情票');
   EV('evDisaster', '大災害の発生',           '【速報】大規模な災害が発生 対応に追われる');
   EV('evEconomy',  '景気の追い風',           '【速報】景気指標が改善 政権の手柄とは限らないが数字は味方');
+  for (const k in ART) {
+    if (defs[k]) { defs[k].glyph = ART[k][0]; defs[k].artFrom = ART[k][1]; defs[k].artTo = ART[k][2]; }
+  }
   return defs;
 }
 
