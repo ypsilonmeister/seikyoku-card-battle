@@ -178,7 +178,7 @@ function buildRules(deckFor, eventIds) {
           game.setResource(p, 'pledgeDue', 0);
           game.addResource(p, 'support', -1);
         }
-        game.setResource(p, 'energy', Math.min(10, game.state.turn));
+        game.setResource(p, 'energy', Math.min(10, game.state.turn + 1));
         // draw 1 per turn, except the very first turn of the game
         if (shared(game, 'mainTurns') > 0) game.drawCards(p, 1);
         addShared(game, 'mainTurns', 1);
