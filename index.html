@@ -154,7 +154,7 @@
   <button type="button" id="pick-O">野党で遊ぶ（共闘／不信任）</button>
   <p style="color:#c9c0ad;font-size:12px">与党52議席・支持率20／野党48議席・支持率20／政情安定度10／会期12ラウンド<br>
   不信任の可決は「共闘＋動揺 ≧ 6」。解散は予告選挙（最速4ラウンド、相手の手番を挟んで投開票）。会期末は任期満了の総選挙。<br>
-  新議席（与党）＝56＋支持率差×2。不信任可決後の解散は逆風で46＋支持率差×2。</p>
+  新議席（与党）＝56＋支持率差×2。不信任可決後の解散は逆風で44＋支持率差×2。</p>
 </div></div>
 
 <div id="flash"></div>
@@ -177,8 +177,9 @@
 ・政情安定度: 両者共有。荒れた札や出来事で減る。4以下で緊張、2以下で危機、0で両者敗北<br>
 <b>不信任と解散</b><br>
 ・不信任: 野党が《不信任案》を出すと、次の与党の手番が「応手」になり、その終わりに採決。共闘＋動揺≧6で可決（画面の「不信任まであと○票」）。応手の手番では動揺を減らす効果は合計2まで<br>
+・《不信任案》は山札に2枚あるが、出せるのは会期に1回<br>
 ・第12ラウンドに出した《不信任案》は、採決が終わるまで会期が延びる<br>
-・可決したら与党が総辞職（野党の勝ち）か解散（その場で選挙）を選ぶ。この解散は逆風で、新議席が10減る<br>
+・可決したら与党が総辞職（野党の勝ち）か解散（その場で選挙）を選ぶ。この解散は逆風で、新議席が12減る<br>
 ・解散総選挙: 宣言すると予告選挙。最速で4ラウンド以降、相手の手番を1回挟んで投開票。取り消せない<br>
 ・選挙の新議席（与党）＝ 56 ＋ 支持率差（与党−野党）×2（32〜68に収める）。50以下は過半数なしで野党の勝ち<br>
 <b>出来事</b><br>
@@ -364,7 +365,9 @@ function render() {
   });
   const head = document.querySelector("#stage .head");
   head.textContent = headline; head.className = "head" + (headlineEv ? " ev" : "");
-  document.querySelector("#stage .latest").innerHTML = logLines.slice(-3).join("<br>");
+  const latest = document.querySelector("#stage .latest");
+  latest.innerHTML = logLines.slice(-3).join("<br>");
+  latest.scrollTop = latest.scrollHeight; // 欄に収まらないときは最新の行を見せる
   $("end-turn").disabled = busy || game.state.over || game.currentPlayer().id !== PLAYER || s.finalChoice >= 1;
   $("final-choice").style.display = (s.finalChoice >= 1 && PLAYER === "R" && !game.state.over) ? "flex" : "none";
   $("status").textContent = game.state.over ? resultText()
