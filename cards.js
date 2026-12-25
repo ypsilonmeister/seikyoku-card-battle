@@ -118,8 +118,12 @@ function buildCards() {
 
     // --- opposition only ---
     noconf:   { id: 'noconf', name: '不信任案', type: 'O', ur: true, glyph: '否', cost: cost(0),
-      text: '特殊札。予告採決（与党の応手1手番→採決）。可決ラインは共闘+動揺≧6。可決後の解散は与党に逆風。否決なら自分の支持率-3',
-      playCondition: { resource: 'pendingVote', op: '==', value: 0, target: 'self' },
+      afterPlay: 'removed', // 会期に1回。使った札は捨て札に戻さない
+      text: '特殊札（会期に1回）。予告採決（与党の応手1手番→採決）。可決ラインは共闘+動揺≧6。可決後の解散は与党に逆風。否決なら自分の支持率-3',
+      playCondition: [
+        { resource: 'pendingVote', op: '==', value: 0, target: 'self' },
+        { resource: 'voteFiled', op: '==', value: 0, target: 'self' },
+      ],
       effects: [{ op: 'custom', handler: 'submitVote', scoreHint: 0 }] },
     pursue:   { id: 'pursue', name: '追及質問', type: 'O', glyph: '追', cost: cost(2),
       text: '動揺+1、与党の支持率-1',
@@ -190,16 +194,18 @@ function buildCards() {
 const DECK_RECIPE = {
   C: { poll: 3, speech: 3, policy: 3, rebuttal: 1, media: 2, pledge: 2, negative: 2, scandal: 2 },
   R: { dissolve: 1, reshuffle: 2, unityChk: 2, bill: 2, answer: 2, budget: 1, divide: 2 },
-  O: { noconf: 1, pursue: 2, witness: 2, scandalP: 2, unite: 2, adjust: 1, counter: 1, debate: 1 },
+  O: { noconf: 2, pursue: 2, witness: 2, scandalP: 2, unite: 2, adjust: 1, counter: 1, debate: 1 },
 };
-function expand(recipe) {
+// the opposition carries one 政策アピール less, to make room for the second 不信任案
+const COMMON_OVERRIDE = { O: { policy: 2 } };
+function expand(recipe, override) {
   const out = [];
-  for (const src of [DECK_RECIPE.C, recipe]) {
+  for (const src of [Object.assign({}, DECK_RECIPE.C, override), recipe]) {
     for (const k in src) for (let i = 0; i < src[k]; i++) out.push(k);
   }
   return out;
 }
-function buildDeckIds(playerId) { return expand(DECK_RECIPE[playerId]); }
+function buildDeckIds(playerId) { return expand(DECK_RECIPE[playerId], COMMON_OVERRIDE[playerId]); }
 function buildEventIds() {
   return ['evGaffe','evSlush','evNoMemory','evFaction','evRambling','evTax',
     'evBoomerang','evBoycott','evSpat','evNitpick','evNoPlan','evLateNotice',

@@ -23,12 +23,12 @@
  *   resolved at the end of O's next turn, never before round 4.
  *   Seats = 56 + (supportR - supportO) * 2, clamped to 32..68 (the ruling
  *   party keeps its majority unless it trails by 3 or more). A dissolution
- *   forced by a lost no-confidence vote faces a headwind: 46 instead of 56.
+ *   forced by a lost no-confidence vote faces a headwind: 44 instead of 56.
  * - Events are the engine's environment deck, fired once per round.
  */
 (function (global) {
 
-const CONFIG = { rounds: 12, supportInit: 20, stabilityInit: 10, unityInit: 1, voteLine: 6, electionMinRound: 4, seatBase: 56, voteSeatBase: 46, handFloor: 3 };
+const CONFIG = { rounds: 12, supportInit: 20, stabilityInit: 10, unityInit: 1, voteLine: 6, electionMinRound: 4, seatBase: 56, voteSeatBase: 44, handFloor: 3 };
 
 function player(game, id) { return game.playerById(id); }
 function shared(game, id) { return game.state.shared.resources[id]; }
@@ -146,6 +146,7 @@ function buildRules(deckFor, eventIds) {
       { id: 'unity', scope: 'shared', initial: CONFIG.unityInit, min: 0, max: 4 },
       { id: 'shieldShk', scope: 'shared', initial: 0, min: 0, max: 1 },
       { id: 'pendingVote', scope: 'shared', initial: 0, min: 0, max: 1 },
+      { id: 'voteFiled', scope: 'shared', initial: 0, min: 0, max: 1 },
       { id: 'voteCutUsed', scope: 'shared', initial: 0, min: 0, max: 2 },
       { id: 'pendingElection', scope: 'shared', initial: 0, min: 0, max: 1 },
       { id: 'finalChoice', scope: 'shared', initial: 0, min: 0, max: 1 },
@@ -181,7 +182,13 @@ function buildRules(deckFor, eventIds) {
         game.addResource(ctx.actor, 'support', behind ? 4 : 2);
       },
       declareElection: function (game) { setShared(game, 'pendingElection', 1); addShared(game, 'stability', -2); },
-      submitVote: function (game) { setShared(game, 'pendingVote', 1); setShared(game, 'voteCutUsed', 0); },
+      submitVote: function (game, ctx) {
+        setShared(game, 'pendingVote', 1); setShared(game, 'voteCutUsed', 0); setShared(game, 'voteFiled', 1);
+        // one motion per session: the other copies leave the game
+        ['deck', 'hand', 'discard'].forEach(function (z) {
+          ctx.actor.zones[z] = ctx.actor.zones[z].filter(function (c) { return c.defId !== 'noconf'; });
+        });
+      },
       resolveEvent: function (game, ctx, effect) { resolveEvent(game, effect.event); },
     },
     hooks: {
