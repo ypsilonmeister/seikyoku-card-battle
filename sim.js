@@ -1,54 +1,23 @@
 'use strict';
 /*
- * Balance measurement: both seats use the engine CPU profiles plus a
- * game-side policy for the two special cards (dissolve / noconf) and
- * for the ruling party's final choice after a passed vote.
+ * Balance measurement: both seats use the same CPU as the screen (ai.js),
+ * with the same turn order for the ruling party's final choice.
  *   node sim.js [games]
  */
 const Engine = require('./engine/engine.js');
-const Cpu = require('./engine/cpu.js');
 const Cards = require('./cards.js');
 const Rules = require('./rules.js');
-
-function findPlayable(game, p, defId) {
-  return p.zones.hand.find(function (c) {
-    return c.defId === defId && game.canPlay(p, c).ok;
-  });
-}
-
-function cpuTurn(game) {
-  const p = game.currentPlayer();
-  const s = game.state.shared.resources;
-  // special-card policy (game-side, per DESIGN.md 方針2)
-  if (p.id === 'R') {
-    const d = findPlayable(game, p, 'dissolve');
-    const diff = p.resources.support - game.playerById('O').resources.support;
-    if (d && game.state.turn >= Rules.CONFIG.electionMinRound && diff >= 2 && s.pendingElection < 1) {
-      game.playCard(p.id, d.uid);
-    }
-  } else {
-    const n = findPlayable(game, p, 'noconf');
-    if (n && s.unity + s.shaken >= Rules.CONFIG.voteLine && s.pendingVote < 1) {
-      game.playCard(p.id, n.uid);
-    }
-  }
-  let guard = 0;
-  while (!game.state.over && guard++ < 12) {
-    const pick = Cpu.choosePlay(game, p.id, Rules.cpuProfiles[p.id]);
-    if (!pick) break;
-    if (pick.defId === 'dissolve' || pick.defId === 'noconf') break; // specials are policy-only
-    game.playCard(p.id, pick.uid);
-  }
-}
+const Ai = require('./ai.js');
 
 function classify(game) {
   const st = game.state, s = st.shared.resources;
   if (st.winner === 'all-lose') return 'クーデター（両者敗北）';
   if (s.endVia === 1) return '選挙（' + s.lastSeats + '議席）';
   if (s.endVia === 2) return '不信任可決→総辞職';
+  if (s.endVia === 3) return '任期満了の総選挙';
   const R = game.playerById('R'), O = game.playerById('O');
   if (R.resources.support <= 0 || O.resources.support <= 0) return '支持率0';
-  return '会期末の守り切り';
+  return '不明';
 }
 
 function playOne(seed) {
@@ -62,13 +31,11 @@ function playOne(seed) {
   game.advancePhase(); // event -> main
   let steps = 0;
   while (!game.state.over && steps++ < 500) {
-    if (game.state.shared.resources.finalChoice >= 1) {
-      Rules.applyFinalChoice(game, Rules.electionSeats(game) >= 51 ? 'dissolve' : 'resign');
-      continue;
-    }
-    cpuTurn(game);
+    Ai.cpuTurn(game);
     if (game.state.over) break;
     game.advancePhase(); // main -> next turn's event phase
+    // 対戦画面と同じく、可決直後（次の手番の main に入る前）に最後の選択をする
+    if (!game.state.over && game.state.shared.resources.finalChoice >= 1) Ai.cpuFinalChoice(game);
     if (game.state.over) break;
     game.advancePhase(); // event -> main
   }

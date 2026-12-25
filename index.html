@@ -51,7 +51,7 @@
   .ghost { background: #242b36; border: 1px solid rgba(201,162,75,.4); color: #f6f1e3; border-radius: 8px; padding: 3px 9px; font-size: 11.5px; cursor: pointer; }
   .bar { display: inline-block; width: 110px; height: 9px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; vertical-align: middle; }
   .bar > div { height: 100%; border-radius: 4px; }
-  #my-hand { display: flex; gap: 6px; overflow-x: auto; padding: 4px 1px; scrollbar-width: none; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
+  #my-hand { display: flex; gap: 6px; overflow-x: auto; padding: 4px 1px; scrollbar-width: thin; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
   .card { flex: 0 0 auto; width: 150px; min-height: 172px; padding: 7px 8px; display: flex; flex-direction: column; border-radius: 10px; border: 1px solid #b8ab84; background: linear-gradient(180deg, #fdfbf3, #efe8d3); color: #22242a; box-shadow: 0 3px 8px rgba(0,0,0,.4); cursor: pointer; position: relative; text-align: left; font-family: inherit; }
   .card.unplayable { opacity: .45; cursor: default; }
   .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
@@ -150,10 +150,11 @@
 <div id="overlay"><div class="box">
   <h2>政局カードバトル</h2>
   <p>どちらの陣営で遊びますか。</p>
-  <button type="button" id="pick-R">与党で遊ぶ（守り切り／解散）</button>
+  <button type="button" id="pick-R">与党で遊ぶ（支持を保つ／解散）</button>
   <button type="button" id="pick-O">野党で遊ぶ（共闘／不信任）</button>
   <p style="color:#c9c0ad;font-size:12px">与党52議席・支持率20／野党48議席・支持率20／政情安定度10／会期12ラウンド<br>
-  不信任の可決は「共闘＋動揺 ≧ 7」。解散は予告選挙（最速4ラウンド、相手の手番を挟んで投開票）。新議席＝50＋支持率差×2。</p>
+  不信任の可決は「共闘＋動揺 ≧ 6」。解散は予告選挙（最速4ラウンド、相手の手番を挟んで投開票）。会期末は任期満了の総選挙。<br>
+  新議席（与党）＝56＋支持率差×2。不信任可決後の解散は逆風で46＋支持率差×2。</p>
 </div></div>
 
 <div id="flash"></div>
@@ -162,33 +163,36 @@
 <dialog id="help-modal"><div style="font-size:12.5px;line-height:1.65">
 <h3 style="margin:0 0 6px;font-family:serif;color:#f0d890">ルールと用語</h3>
 <b>勝ち方</b><br>
-・与党: 12ラウンド守り切る／選挙で過半数（51議席以上）／野党の支持率を0にする<br>
+・与党: 選挙で過半数（51議席以上）／野党の支持率を0にする<br>
 ・野党: 不信任を可決する／選挙で過半数／与党の支持率を0にする<br>
 ・政情安定度が0になるとクーデターで両者敗北<br>
+・12ラウンドで決着しなければ任期満了の総選挙。与党は支持率の負けが2点以内なら勝ち<br>
 <b>用語</b><br>
 ・世論（コスト）: 札を出すのに使う。自分の手番の始めに「ラウンド数＋1」（最大10）まで回復し、余っても持ち越せない<br>
 ・支持率: 上限20。0になった陣営の負け。上限では増える札が空振りする<br>
+・手札: 手番の始めに1枚引く。少ないときは3枚になるまで引く<br>
 ・議席: 与党52／野党48で開始。選挙のときだけ動く<br>
 ・動揺: 与党にだけ溜まる内閣の綻び。不信任の賛成票に加わる<br>
 ・共闘: 野党の結束（0〜4）。不信任の賛成票に加わる<br>
 ・政情安定度: 両者共有。荒れた札や出来事で減る。4以下で緊張、2以下で危機、0で両者敗北<br>
 <b>不信任と解散</b><br>
-・不信任: 野党が《不信任案》を出すと、次の与党の手番が「応手」になり、その終わりに採決。共闘＋動揺≧7で可決（画面の「不信任まであと○票」）。応手の手番では動揺を減らす効果は合計2まで<br>
-・可決したら与党が総辞職（野党の勝ち）か解散（その場で選挙）を選ぶ<br>
+・不信任: 野党が《不信任案》を出すと、次の与党の手番が「応手」になり、その終わりに採決。共闘＋動揺≧6で可決（画面の「不信任まであと○票」）。応手の手番では動揺を減らす効果は合計2まで<br>
+・第12ラウンドに出した《不信任案》は、採決が終わるまで会期が延びる<br>
+・可決したら与党が総辞職（野党の勝ち）か解散（その場で選挙）を選ぶ。この解散は逆風で、新議席が10減る<br>
 ・解散総選挙: 宣言すると予告選挙。最速で4ラウンド以降、相手の手番を1回挟んで投開票。取り消せない<br>
-・選挙の新議席（与党）＝ 50 ＋ 支持率差（与党−野党）×2（32〜68に収める）。50以下は過半数なしで野党の勝ち<br>
+・選挙の新議席（与党）＝ 56 ＋ 支持率差（与党−野党）×2（32〜68に収める）。50以下は過半数なしで野党の勝ち<br>
 <b>出来事</b><br>
 ・毎ラウンドの開始時に速報（出来事）が1件起きる
 </div><button type="button" class="ghost" id="help-close">閉じる</button></dialog>
 <dialog id="result-modal"><h2 id="result-title"></h2><p id="result-body"></p><button type="button" class="ghost" id="result-close">閉じる</button></dialog>
 
 <script src="engine/engine.js"></script>
-<script src="engine/cpu.js"></script>
 <script src="cards.js"></script>
 <script src="rules.js"></script>
+<script src="ai.js"></script>
 <script>
 "use strict";
-const Engine = window.CardBattleEngine, Cpu = window.CardBattleCpu;
+const Engine = window.CardBattleEngine, Ai = window.SeikyokuAi;
 const Cards = window.SeikyokuCards, Rules = window.SeikyokuRules;
 const $ = id => document.getElementById(id);
 let game = null, PLAYER = "R", busy = false, lastLog = 0, prevMetrics = null;
@@ -253,23 +257,46 @@ function showPills() {
   }
   prevMetrics = m;
 }
+// 履歴の1行に、その行で実際に動いた数字を書き足す
+let openLine = -1, openDeltas = {};
+const DELTA_NAMES = { "R:support": "与党支持率", "O:support": "野党支持率", "shared:stability": "安定度", "shared:shaken": "動揺", "shared:unity": "共闘" };
+function openLog(text) { logLines.push(text); openLine = logLines.length - 1; openDeltas = {}; openDeltas.base = text; }
+function addDelta(e) {
+  const key = e.owner + ":" + e.resource;
+  if (!DELTA_NAMES[key]) return;
+  if (openLine < 0) openLog("手番の始め（公約の反動など）");
+  openDeltas[key] = (openDeltas[key] || 0) + e.to - e.from;
+  const parts = Object.keys(DELTA_NAMES).filter(k => openDeltas[k]).map(k => DELTA_NAMES[k] + (openDeltas[k] > 0 ? "+" : "") + openDeltas[k]);
+  logLines[openLine] = openDeltas.base + (parts.length ? "（" + parts.join("・") + "）" : "");
+}
 function scanLog() {
   const defs = game.cardDefs;
   for (; lastLog < game.state.log.length; lastLog++) {
     const e = game.state.log[lastLog];
-    if (e.type === "environment.play") {
+    if (e.type === "resource") { addDelta(e); continue; }
+    if (e.type === "phase") { openLine = -1; continue; }
+    if (e.type === "vote") {
+      headline = e.passed ? "不信任案が可決" : "不信任案は否決";
+      headlineEv = true;
+      openLog("採決: " + headline + "（共闘＋動揺 " + e.total + "／必要 " + Rules.CONFIG.voteLine + "）");
+    } else if (e.type === "finalChoice") {
+      headline = e.choice === "dissolve" ? "与党は解散総選挙に打って出た" : "内閣総辞職";
+      headlineEv = true;
+      openLog(headline);
+    } else if (e.type === "environment.play") {
       headline = defs[e.card].headline || defs[e.card].name;
       headlineEv = true;
-      logLines.push("出来事《" + defs[e.card].name + "》 " + headline);
+      openLog("出来事《" + defs[e.card].name + "》 " + headline);
       $("flash").classList.remove("fx-flash"); void $("flash").offsetWidth; $("flash").classList.add("fx-flash");
       beep(180, 0.25);
     } else if (e.type === "play") {
       const who = e.player === "R" ? "与党" : "野党";
       headline = who + " 《" + defs[e.card].name + "》";
       headlineEv = false;
-      logLines.push(who + " が 《" + defs[e.card].name + "》 を使った");
+      openLog(who + " が 《" + defs[e.card].name + "》 を使った");
     } else if (e.type === "end") {
       logLines.push("=== 終局 ===");
+      openLine = -1;
     }
   }
 }
@@ -289,10 +316,12 @@ function badges(p) {
 function panelHTML(p, isMe) {
   const turn = game.currentPlayer().id === p.id && !game.state.over;
   const b = badges(p);
+  const s = game.state.shared.resources;
+  const seatsR = (s.endVia === 1 || s.endVia === 3) ? s.lastSeats : 52;  // 選挙までは現有議席
   return '<div class="prow"><div class="avatar ' + p.id + (turn ? " turn-on" : "") + '">' + (p.id === "R" ? "与" : "野") + '</div>'
-    + '<div><div class="pname">' + (p.id === "R" ? "与党（" + "52議席）" : "野党（48議席）") + (isMe ? " ― あなた" : " ― CPU") + '</div>'
+    + '<div><div class="pname">' + (p.id === "R" ? "与党（" + seatsR + "議席）" : "野党（" + (100 - seatsR) + "議席）") + (isMe ? " ― あなた" : " ― CPU") + '</div>'
     + '<div class="pstats"><span data-metric="' + p.id + ':support">支持率 <b>' + p.resources.support + '</b>/20</span>' + bar(p.resources.support, 20, "#4da3ff")
-    + '<span>手札 ' + p.zones.hand.length + '枚</span>'
+    + '<span>手札 ' + p.zones.hand.length + '枚／山札 ' + p.zones.deck.length + '枚</span>'
     + (isMe ? '<span data-metric="' + p.id + ':energy">世論 <b>' + p.resources.energy + '</b></span>' : "")
     + '</div></div></div>'
     + '<div class="fields">' + (b.length ? b.map(x => '<span class="fchip">' + x + "</span>").join("") : '<span class="fchip empty">状態なし</span>') + "</div>";
@@ -302,13 +331,14 @@ function render() {
   scanLog(); showPills();
   const s = game.state.shared.resources;
   const opp = game.playerById(PLAYER === "R" ? "O" : "R"), me = game.playerById(PLAYER);
-  $("turn-badge").textContent = "第" + Math.min(12, game.state.turn) + "ラウンド";
+  $("turn-badge").textContent = game.state.turn <= 12 ? "第" + game.state.turn + "ラウンド" : game.state.over && s.pendingVote < 1 && s.endVia === 3 ? "会期末" : "会期延長";
   $("shared").innerHTML =
     '<span data-metric="shared:stability">政情安定度 <b>' + s.stability + '</b></span>' + bar(s.stability, 10, "#ffb84d")
     + (s.stability <= 2 ? '<span style="color:#ff6b6b;font-weight:800">危機</span>' : s.stability <= 4 ? '<span style="color:#ffb84d;font-weight:800">緊張</span>' : "")
     + '<span data-metric="shared:shaken">動揺 <b>' + s.shaken + '</b></span>'
     + '<span data-metric="shared:unity">共闘 <b>' + s.unity + '</b>/4</span>'
     + "<span>不信任まであと <b>" + Math.max(0, Rules.CONFIG.voteLine - s.unity - s.shaken) + "</b> 票</span>"
+    + (game.state.over ? "" : "<span>" + (s.finalChoice >= 1 ? "今解散すると" : "今選挙なら") + "与党 <b>" + Rules.electionSeats(game) + "</b> 議席</span>")
     + (s.pendingElection >= 1 ? '<span style="color:#ffb84d;font-weight:800">解散予告中</span>' : "")
     + (s.pendingVote >= 1 ? '<span style="color:#ffb84d;font-weight:800">不信任の予告採決中</span>' : "");
   $("panel-opp").innerHTML = panelHTML(opp, false);
@@ -348,16 +378,17 @@ function resultText() {
   const name = w === "R" ? "与党" : "野党";
   if (s.endVia === 1) return name + "の勝ち ― 選挙で " + (w === "R" ? s.lastSeats : 100 - s.lastSeats) + " 議席";
   if (s.endVia === 2) return "野党の勝ち ― 不信任可決を受けて内閣総辞職";
+  if (s.endVia === 3) return name + "の勝ち ― 任期満了の総選挙で " + (w === "R" ? s.lastSeats : 100 - s.lastSeats) + " 議席";
   const R = game.playerById("R"), O = game.playerById("O");
   if (R.resources.support <= 0) return "野党の勝ち ― 与党の支持率が0";
   if (O.resources.support <= 0) return "与党の勝ち ― 野党の支持率が0";
-  return "与党の勝ち ― 会期末まで守り切り";
+  return name + "の勝ち";
 }
 let resultShown = false;
 function showResult() {
   if (resultShown) return; resultShown = true;
   $("result-title").textContent = resultText();
-  $("result-body").textContent = "第" + Math.min(12, game.state.turn) + "ラウンドで決着しました。";
+  $("result-body").textContent = game.state.shared.resources.endVia === 3 ? "会期末の総選挙で決着しました。" : "第" + Math.min(12, game.state.turn) + "ラウンドで決着しました。";
   $("result-modal").showModal();
 }
 $("result-close").onclick = () => $("result-modal").close();
@@ -375,27 +406,8 @@ function uiPlay(uid) {
 $("fc-resign").onclick = () => { Rules.applyFinalChoice(game, "resign"); render(); };
 $("fc-dissolve").onclick = () => { Rules.applyFinalChoice(game, "dissolve"); render(); };
 
-function cpuFinalChoice() {
-  Rules.applyFinalChoice(game, Rules.electionSeats(game) >= 51 ? "dissolve" : "resign");
-}
-function cpuTurn() {
-  const p = game.currentPlayer();
-  const s = game.state.shared.resources;
-  if (p.id === "R") {
-    const d = p.zones.hand.find(c => c.defId === "dissolve" && game.canPlay(p, c).ok);
-    const diff = p.resources.support - game.playerById("O").resources.support;
-    if (d && game.state.turn >= Rules.CONFIG.electionMinRound && diff >= 2 && s.pendingElection < 1) game.playCard(p.id, d.uid);
-  } else {
-    const n = p.zones.hand.find(c => c.defId === "noconf" && game.canPlay(p, c).ok);
-    if (n && s.unity + s.shaken >= Rules.CONFIG.voteLine && s.pendingVote < 1) game.playCard(p.id, n.uid);
-  }
-  let guard = 0;
-  while (!game.state.over && guard++ < 12) {
-    const pick = Cpu.choosePlay(game, p.id, Rules.cpuProfiles[p.id]);
-    if (!pick || pick.defId === "dissolve" || pick.defId === "noconf") break;
-    game.playCard(p.id, pick.uid);
-  }
-}
+function cpuFinalChoice() { Ai.cpuFinalChoice(game); }
+function cpuTurn() { Ai.cpuTurn(game); }
 function toMainPhase() { game.advancePhase(); } // event -> main
 function endCurrentTurn() { game.advancePhase(); } // main -> next event
 $("end-turn").onclick = () => {
