@@ -118,7 +118,7 @@ function buildCards() {
 
     // --- opposition only ---
     noconf:   { id: 'noconf', name: '不信任案', type: 'O', ur: true, glyph: '否', cost: cost(0),
-      text: '特殊札。予告採決（与党の応手1手番→採決）。可決ラインは共闘+動揺≧7。否決なら自分の支持率-3',
+      text: '特殊札。予告採決（与党の応手1手番→採決）。可決ラインは共闘+動揺≧6。可決後の解散は与党に逆風。否決なら自分の支持率-3',
       playCondition: { resource: 'pendingVote', op: '==', value: 0, target: 'self' },
       effects: [{ op: 'custom', handler: 'submitVote', scoreHint: 0 }] },
     pursue:   { id: 'pursue', name: '追及質問', type: 'O', glyph: '追', cost: cost(2),

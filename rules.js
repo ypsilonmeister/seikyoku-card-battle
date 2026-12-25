@@ -9,21 +9,26 @@
  *   the session or by an election; the opposition (O) wins by collapsing
  *   R's support or by a no-confidence vote. Support 0 loses for either.
  *   Stability (政情安定度) at 0 is a coup: both lose.
+ * - The session does not simply run out: after round 12 a term-end
+ *   election is held, with the same seat formula. A no-confidence motion
+ *   still pending at that point extends the session until it is voted on.
  * - The no-confidence vote is a forecast vote (予告採決): O submits, R
  *   gets one response turn (shaken reductions capped at 2 in total),
  *   then the vote resolves at the end of R's turn. Passage needs
- *   unity + shaken >= 7. On passage the game waits for R's final choice
+ *   unity + shaken >= 6. On passage the game waits for R's final choice
  *   (resign / dissolve) — the driver (UI or sim) must call
  *   applyFinalChoice() before play continues, the same way megabank's
  *   target picking is driver-side.
  * - Dissolution is a forecast election (予告選挙): declared by R,
  *   resolved at the end of O's next turn, never before round 4.
- *   Seats = 50 + (supportR - supportO) * 2, clamped to 32..68.
+ *   Seats = 56 + (supportR - supportO) * 2, clamped to 32..68 (the ruling
+ *   party keeps its majority unless it trails by 3 or more). A dissolution
+ *   forced by a lost no-confidence vote faces a headwind: 46 instead of 56.
  * - Events are the engine's environment deck, fired once per round.
  */
 (function (global) {
 
-const CONFIG = { rounds: 12, supportInit: 20, stabilityInit: 10, unityInit: 1, voteLine: 7, electionMinRound: 4 };
+const CONFIG = { rounds: 12, supportInit: 20, stabilityInit: 10, unityInit: 1, voteLine: 6, electionMinRound: 4, seatBase: 56, voteSeatBase: 46, handFloor: 3 };
 
 function player(game, id) { return game.playerById(id); }
 function shared(game, id) { return game.state.shared.resources[id]; }
@@ -51,9 +56,14 @@ function damageSupport(game, target, amount) {
   if (amount > 0) game.addResource(target, 'support', -amount);
 }
 
+function seatsFor(supportR, supportO, base) {
+  return Math.max(32, Math.min(68, base + (supportR - supportO) * 2));
+}
+
+// What the ruling party would get if the election were counted right now.
 function electionSeats(game) {
-  const diff = player(game, 'R').resources.support - player(game, 'O').resources.support;
-  return Math.max(32, Math.min(68, 50 + diff * 2));
+  const base = shared(game, 'finalChoice') >= 1 ? CONFIG.voteSeatBase : CONFIG.seatBase;
+  return seatsFor(player(game, 'R').resources.support, player(game, 'O').resources.support, base);
 }
 
 function resolveElection(game) {
@@ -64,27 +74,32 @@ function resolveElection(game) {
   setShared(game, 'result', seats >= 51 ? 1 : 2);
 }
 
+// pendingVote is cleared last: while it (or finalChoice) is set, the
+// term-end election waits, so it cannot cut in before the vote is settled.
 function resolveVote(game) {
-  setShared(game, 'pendingVote', 0);
   const total = shared(game, 'unity') + shared(game, 'shaken');
-  if (total >= CONFIG.voteLine) {
+  const passed = total >= CONFIG.voteLine;
+  game.state.log.push({ turn: game.state.turn, type: 'vote', passed: passed, total: total });
+  if (passed) {
     setShared(game, 'finalChoice', 1); // driver must call applyFinalChoice
   } else {
     game.addResource(player(game, 'O'), 'support', -3);
   }
+  setShared(game, 'pendingVote', 0);
 }
 
 // Called by the driver when a passed vote waits for the ruling party's
 // last choice (1993-style: resign, or dissolve and face the election).
 function applyFinalChoice(game, choice) {
   if (shared(game, 'finalChoice') < 1 || game.state.over) return false;
-  setShared(game, 'finalChoice', 0);
+  game.state.log.push({ turn: game.state.turn, type: 'finalChoice', choice: choice });
   if (choice === 'dissolve') {
     resolveElection(game);
   } else {
     setShared(game, 'endVia', 2);
     setShared(game, 'result', 2);
   }
+  setShared(game, 'finalChoice', 0);
   game.checkWin();
   return true;
 }
@@ -135,7 +150,7 @@ function buildRules(deckFor, eventIds) {
       { id: 'pendingElection', scope: 'shared', initial: 0, min: 0, max: 1 },
       { id: 'finalChoice', scope: 'shared', initial: 0, min: 0, max: 1 },
       { id: 'result', scope: 'shared', initial: 0, min: 0, max: 2 },
-      { id: 'endVia', scope: 'shared', initial: 0, min: 0, max: 2 },
+      { id: 'endVia', scope: 'shared', initial: 0, min: 0, max: 3 },
       { id: 'lastSeats', scope: 'shared', initial: 0, min: 0, max: 100 },
       { id: 'mainTurns', scope: 'shared', initial: 0, min: 0, max: 999 },
     ],
@@ -179,8 +194,9 @@ function buildRules(deckFor, eventIds) {
           game.addResource(p, 'support', -1);
         }
         game.setResource(p, 'energy', Math.min(10, game.state.turn + 1));
-        // draw 1 per turn, except the very first turn of the game
-        if (shared(game, 'mainTurns') > 0) game.drawCards(p, 1);
+        // draw 1 per turn (more, up to handFloor cards, when the hand is thin),
+        // except the very first turn of the game
+        if (shared(game, 'mainTurns') > 0) game.drawCards(p, Math.max(1, CONFIG.handFloor - p.zones.hand.length));
         addShared(game, 'mainTurns', 1);
       },
       onTurnEnd: function (game, endingPlayer) {
@@ -214,7 +230,12 @@ function buildRules(deckFor, eventIds) {
           const O = state.players.find(function (p) { return p.id === 'O'; });
           if (R.resources.support <= 0) return { winner: 'O' };
           if (O.resources.support <= 0) return { winner: 'R' };
-          if (state.turn > CONFIG.rounds) return { winner: 'R' };
+          if (state.turn > CONFIG.rounds && s.pendingVote < 1 && s.finalChoice < 1) {
+            // term-end election (任期満了), same seat formula as a dissolution
+            s.lastSeats = seatsFor(R.resources.support, O.resources.support, CONFIG.seatBase);
+            s.endVia = 3;
+            return { winner: s.lastSeats >= 51 ? 'R' : 'O' };
+          }
           return null;
         },
       },
@@ -222,26 +243,8 @@ function buildRules(deckFor, eventIds) {
   };
 }
 
-// CPU personalities as data (engine cpu.js mechanism). The two special
-// cards (dissolve / noconf) are policy, not weights: see sim.js / index.html.
-const cpuProfiles = {
-  R: {
-    weights: { support: 2, stability: 1.5, shaken: -2, unity: -2, energy: 0.3, draw: 4, state: 1 },
-    modes: [
-      { when: { resource: 'stability', scope: 'shared', op: '<=', value: 3 }, weights: { stability: 6 } },
-      { when: { resource: 'shaken', scope: 'shared', op: '>=', value: 4 }, weights: { shaken: -5 } },
-    ],
-  },
-  O: {
-    weights: { support: 2, stability: 1.5, shaken: 3, unity: 3, energy: 0.3, draw: 4, state: 1 },
-    modes: [
-      { when: { resource: 'stability', scope: 'shared', op: '<=', value: 3 }, weights: { stability: 6 } },
-    ],
-  },
-};
-
 const exported = {
-  buildRules: buildRules, cpuProfiles: cpuProfiles, CONFIG: CONFIG,
+  buildRules: buildRules, CONFIG: CONFIG,
   applyFinalChoice: applyFinalChoice, electionSeats: electionSeats,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = exported;
