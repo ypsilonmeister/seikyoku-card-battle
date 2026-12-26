@@ -9,6 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>政局カードバトル</title>
+<link rel="stylesheet" href="engine/feedback.css">
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -75,17 +76,10 @@
   @keyframes urGlow { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
   @media (max-height: 860px) { .card { width: 132px; min-height: 146px; } .card-art { height: 38px; } .card-art span { font-size: 19px; } }
   @media (max-height: 780px) { .card { width: 118px; min-height: 122px; padding: 5px 6px; } .card-art { height: 27px; } .card-art span { font-size: 15px; } .card-text { font-size: 9.5px; } }
-  #fx-layer { position: fixed; left: 50%; top: 118px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; z-index: 60; }
-  .fx-pill { padding: 5px 16px; border-radius: 999px; font-weight: 900; font-size: 16px; color: #fff; background: #444; border: 2px solid rgba(255,255,255,.65); box-shadow: 0 6px 18px rgba(0,0,0,.55); white-space: nowrap; animation: fxPill 2.6s ease-out forwards; }
-  .fx-pill.good { background: #14532d; border-color: #6fd598; }
-  .fx-pill.bad { background: #5c1618; border-color: #f0a5a5; }
-  .fx-pill.note { background: #5a4a12; border-color: #ffd75e; }
-  @keyframes fxPill { 0% { opacity: 0; transform: translateY(10px) scale(.85); } 15% { opacity: 1; transform: translateY(0) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24px) scale(1); } }
-  #flash { position: fixed; inset: 0; pointer-events: none; z-index: 55; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,60,40,0) 40%, rgba(255,60,40,.38) 100%); }
-  #flash.fx-flash { animation: fxFlash .85s ease-out; }
-  @keyframes fxFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
-  html[data-motion="reduced"] .fx-pill { animation-duration: .1s; }
-  html[data-motion="reduced"] .avatar.turn-on { animation: none; }
+  :root { --cb-feedback-bg:#20232a; --cb-feedback-ink:#f6f1e3; --cb-feedback-neutral:#c9a24b; --cb-feedback-z:60; }
+  #deadline { color:#f6df9b; font-size:12px; font-weight:700; }
+  html[data-motion="reduced"] .avatar.turn-on, html[data-motion="reduced"] .card.ur .card-art { animation:none; }
+  @media (prefers-reduced-motion:reduce) { .avatar.turn-on, .card.ur .card-art { animation:none; } }
   @media (max-width: 639px) {
     .avatar { width: 40px; height: 40px; font-size: 16px; }
     #stage .head { font-size: 15px; }
@@ -157,8 +151,7 @@
   新議席（与党）＝56＋支持率差×2。不信任可決後の解散は逆風で44＋支持率差×2。</p>
 </div></div>
 
-<div id="flash"></div>
-<div id="fx-layer"></div>
+
 <dialog id="log-modal"><div id="log"></div><button type="button" class="ghost" id="log-close">閉じる</button></dialog>
 <dialog id="help-modal"><div style="font-size:12.5px;line-height:1.65">
 <h3 style="margin:0 0 6px;font-family:serif;color:#f0d890">ルールと用語</h3>
@@ -192,12 +185,16 @@
 <script src="rules.js"></script>
 <script src="ai.js"></script>
 <script src="results.js"></script>
+<script src="moments.js"></script>
+<script src="engine/feedback.js"></script>
 <script>
 "use strict";
 const Engine = window.CardBattleEngine, Ai = window.SeikyokuAi;
 const Cards = window.SeikyokuCards, Rules = window.SeikyokuRules, Results = window.SeikyokuResults;
 const $ = id => document.getElementById(id);
 let game = null, PLAYER = "R", busy = false, lastLog = 0, prevMetrics = null;
+const Moments = window.SeikyokuMoments;
+const feedback = window.CardBattleFeedback.create({motion:()=>document.documentElement.dataset.motion!=="reduced"});
 let headline = "対戦開始", headlineEv = false;
 const logLines = [];
 
@@ -228,37 +225,6 @@ $("motion-toggle").onclick = () => {
 };
 if (localStorage.getItem("seikyoku.motion") === "reduced") { document.documentElement.dataset.motion = "reduced"; $("motion-toggle").textContent = "動き 弱くする"; }
 
-function metrics() {
-  const s = game.state.shared.resources;
-  return { supR: game.playerById("R").resources.support, supO: game.playerById("O").resources.support,
-    stability: s.stability, shaken: s.shaken, unity: s.unity };
-}
-function pill(text, kind) {
-  const d = document.createElement("div");
-  d.className = "fx-pill " + kind; d.textContent = text;
-  $("fx-layer").appendChild(d);
-  setTimeout(() => d.remove(), 2700);
-}
-function showPills() {
-  const m = metrics();
-  if (prevMetrics) {
-    const items = [
-      ["supR", "与党 支持率"], ["supO", "野党 支持率"], ["stability", "政情安定度"], ["shaken", "動揺"], ["unity", "共闘"],
-    ];
-    for (const [k, label] of items) {
-      const d = m[k] - prevMetrics[k];
-      if (!d) continue;
-      let good;
-      if (k === "supR") good = (PLAYER === "R") === (d > 0);
-      else if (k === "supO") good = (PLAYER === "O") === (d > 0);
-      else if (k === "stability") good = d > 0;
-      else if (k === "shaken") good = (PLAYER === "O") === (d > 0);
-      else good = (PLAYER === "O") === (d > 0);
-      pill(label + " " + (d > 0 ? "+" : "") + d, good ? "good" : "bad");
-    }
-  }
-  prevMetrics = m;
-}
 // 履歴の1行に、その行で実際に動いた数字を書き足す
 let openLine = -1, openDeltas = {};
 const DELTA_NAMES = { "R:support": "与党支持率", "O:support": "野党支持率", "shared:stability": "安定度", "shared:shaken": "動揺", "shared:unity": "共闘" };
@@ -289,7 +255,6 @@ function scanLog() {
       headline = defs[e.card].headline || defs[e.card].name;
       headlineEv = true;
       openLog("出来事《" + defs[e.card].name + "》 " + headline);
-      $("flash").classList.remove("fx-flash"); void $("flash").offsetWidth; $("flash").classList.add("fx-flash");
       beep(180, 0.25);
     } else if (e.type === "play") {
       const who = e.player === "R" ? "与党" : "野党";
@@ -330,7 +295,20 @@ function panelHTML(p, isMe) {
 }
 function render() {
   if (!game) return;
-  scanLog(); showPills();
+  const cursor=lastLog;
+  scanLog();
+  const now=Moments.snapshot(game,Rules);
+  // CPU cards may have resolved in a batch. Compare board states without attributing
+  // a combined change to any one card; read only public adjudication events.
+  const publicEvents=game.state.log.slice(cursor).filter(e=>["vote","play","phase","environment.play"].includes(e.type))
+    .map(e=>e.type==="vote"?{type:e.type,total:e.total,passed:e.passed}:e.type==="play"?{type:e.type,player:e.player,name:game.cardDefs[e.card].name}:{type:e.type});
+  const beat=Moments.shift(prevMetrics,now,publicEvents,PLAYER);
+  prevMetrics=now;
+  if(beat){
+    feedback.show(beat);
+    if(beat.detail)logLines.push("【政局速報】"+beat.title+"　"+beat.detail+
+      (beat.changes||[]).map(c=>"　"+c.label+" "+c.before+"→"+c.after).join(""));
+  }
   const s = game.state.shared.resources;
   const opp = game.playerById(PLAYER === "R" ? "O" : "R"), me = game.playerById(PLAYER);
   $("turn-badge").textContent = Results.roundLabel(game, Rules.CONFIG.rounds);
@@ -341,8 +319,7 @@ function render() {
     + '<span data-metric="shared:unity">共闘 <b>' + s.unity + '</b>/4</span>'
     + "<span>不信任まであと <b>" + Math.max(0, Rules.CONFIG.voteLine - s.unity - s.shaken) + "</b> 票</span>"
     + (game.state.over ? "" : "<span>" + (s.finalChoice >= 1 ? "今解散すると" : "今選挙なら") + "与党 <b>" + Rules.electionSeats(game) + "</b> 議席</span>")
-    + (s.pendingElection >= 1 ? '<span style="color:#ffb84d;font-weight:800">解散予告中</span>' : "")
-    + (s.pendingVote >= 1 ? '<span style="color:#ffb84d;font-weight:800">不信任の予告採決中</span>' : "");
+    + (Moments.nextCount(now) ? '<span id="deadline">' + Moments.nextCount(now) + '</span>' : "");
   $("panel-opp").innerHTML = panelHTML(opp, false);
   $("panel-me").innerHTML = panelHTML(me, true)
     + '<div id="my-hand">' + me.zones.hand.map(c => {
@@ -360,7 +337,7 @@ function render() {
       if (!busy && !game.state.over && game.currentPlayer().id === PLAYER) {
         const c = me.zones.hand.find(x => String(x.uid) === el.dataset.uid);
         const chk = c ? game.canPlay(me, c) : null;
-        pill(chk && chk.reason ? chk.reason : "その札は出せません", "note");
+        feedback.show({title:"その札は出せません", detail:chk && chk.reason, tone:"neutral"});
       }
     };
   });
@@ -391,8 +368,9 @@ function resultText() {
 let resultShown = false;
 function showResult() {
   if (resultShown) return; resultShown = true;
+  feedback.clear();
   $("result-title").textContent = resultText();
-  $("result-body").textContent = Results.roundLabel(game, Rules.CONFIG.rounds) + "で決着しました。";
+  $("result-body").textContent = Results.roundLabel(game, Rules.CONFIG.rounds) + "で決着。"+Moments.why(game,Rules);
   $("result-modal").showModal();
 }
 $("result-close").onclick = () => $("result-modal").close();
@@ -436,7 +414,7 @@ $("end-turn").onclick = () => {
 };
 
 function startGame(side) {
-  PLAYER = side;
+  feedback.clear(); prevMetrics=null; PLAYER = side;
   game = Engine.createGame({
     rules: Rules.buildRules(Cards.buildDeckIds, Cards.buildEventIds()),
     cardDefs: Cards.buildCards(),
