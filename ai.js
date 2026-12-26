@@ -15,6 +15,7 @@ const Rules = typeof module !== 'undefined' && module.exports ? require('./rules
 // 解散に踏み切る支持率差。宣言のあと野党に丸1手番あるので、僅差では出さない。
 const POLICY = { dissolveMargin: 3 };
 
+const Floor=typeof module!=='undefined'&&module.exports?require('./floor'):global.SeikyokuFloor;
 const MAX_SUPPORT = 20;
 
 // Effective changes a card would make if played now, without playing it.
@@ -45,7 +46,12 @@ function preview(game, p, def) {
       if (e.resource === 'pledgeDue') d.pledge = 1;
     } else if (e.op === 'card.draw') d.draw += e.amount || 1;
     else if (e.op === 'custom') {
-      if (e.handler === 'damageSupport') damage(e.amount);
+      if(e.handler==='floorCard'){
+        const f=Floor.plan(e.floorId,p.resources,opp.resources,s);
+        gain(f.support);shake(f.shaken);d.unity=f.unity;d.stability=Math.min(10-s.stability,f.stability);
+        d.shieldSup=f.shieldSup; d.shieldShk=f.shaken>0 && s.shieldShk ? -1 : f.shieldShk; d.pledge=f.pledgeDue;
+      }
+      else if (e.handler === 'damageSupport') damage(e.amount);
       else if (e.handler === 'addShaken') shake(e.amount);
       else if (e.handler === 'poll') { d.draw += 1; if (p.resources.support > opp.resources.support) gain(1); }
       else if (e.handler === 'debate') gain(p.resources.support < opp.resources.support ? 4 : 2);
@@ -90,8 +96,8 @@ function scoreCard(game, p, def) {
   }
 
   // 盾と手札
-  if (d.shieldSup) score += 4;
-  if (d.shieldShk) score += votes >= 3 ? 7 : 5;
+  score += d.shieldSup * (d.shieldSup<0?1.2:4);
+  score += d.shieldShk * (d.shieldShk<0?(ruling?1.5:-1.5):votes>=3?7:5);
   const handAfter = p.zones.hand.length - 1;
   score += d.draw * (handAfter <= 2 ? 3.5 : handAfter <= 4 ? 2 : 0.5);
 

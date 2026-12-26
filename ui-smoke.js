@@ -56,7 +56,7 @@ function play(side, seed) {
   vm.createContext(context);
   context.__random = () => (s = (s * 16807) % 2147483647) / 2147483647;
   vm.runInContext('Math.random = __random', context);
-  for (const f of ['engine/engine.js', 'cards.js', 'rules.js', 'ai.js', 'results.js', 'moments.js', 'preview.js', 'engine/readout.js', 'engine/feedback.js']) vm.runInContext(read(f), context);
+  for (const f of ['engine/engine.js', 'cards.js', 'floor.js','rules.js', 'ai.js', 'results.js', 'moments.js', 'preview.js', 'engine/readout.js', 'engine/feedback.js','engine/moment.js']) vm.runInContext(read(f), context);
   vm.runInContext(script, context);
   const flush = () => { while (timers.length) timers.shift()(); };
   const $ = id => document.getElementById(id);

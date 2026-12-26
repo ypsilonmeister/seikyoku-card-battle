@@ -32,6 +32,8 @@ function preview(g,id,defId,Engine,R) {
   for(const [pid,key,label,yes,no] of [['R','shieldSup','与党・反論会見','次の支持率ダメージ半減','半減を消費'],['O','shieldSup','野党・反論会見','次の支持率ダメージ半減','半減を消費'],[id,'pledgeDue','公約の反動','次の自分の手番に支持率−1','解除']]){
     const old=g.playerById(pid).resources[key],v=sim.playerById(pid).resources[key]; if(old!==v)effects.push({label,detail:v?yes:no,tone:'neutral'});
   }
+  const combo=sim.state.log.find(e=>e.type==='floor.combo');
+  if(combo)notes.push('成立する連携：'+combo.detail);
   if(s.shieldShk!==g.state.shared.resources.shieldShk)effects.push({label:'大臣答弁',detail:s.shieldShk?'次の動揺増加を無効':'防御を消費',tone:'neutral'});
   return {ok:true,energy,expense:energy-actor.resources.energy,changes,notes,effects,coup,after:b,before:a};
 }

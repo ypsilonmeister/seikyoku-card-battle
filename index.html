@@ -11,6 +11,7 @@
 <title>政局カードバトル</title>
 <link rel="stylesheet" href="engine/feedback.css">
 <link rel="stylesheet" href="engine/readout.css">
+<link rel="stylesheet" href="engine/moment.css">
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -103,7 +104,7 @@
   #stage { position:relative; min-height:86px; }
   #feedback-host { min-width:0; pointer-events:none; }
   #feedback-host:has(.cb-feedback:not([hidden])) {background:#20232a}
-  #stage:has(.cb-feedback:not([hidden])) > .head,#stage:has(.cb-feedback:not([hidden])) > .latest {display:none}
+  #stage:has(:is(.cb-feedback,.cb-moment):not([hidden])) > :is(.head,.latest) {display:none}
   #feedback-host .cb-feedback { margin:0; width:100%; }
   #shared .crisis { font-weight:800; color:#ffc1a8; }
   #overlay .box {max-height:100%; overflow:auto}
@@ -119,6 +120,12 @@
   #card-commit:disabled {background:#444;color:#ddd}
   #status {min-width:0}
   #stage .latest {white-space:pre-line}
+  @media(max-width:420px) {
+    header {gap:4px; flex-wrap:wrap}
+    header h1 {font-size:14px}
+    .hdr-controls {margin-inline-start:auto;gap:3px}
+    .hdr-toggle,#turn-badge {white-space:nowrap;padding:3px 5px;font-size:10px}
+  }
   dialog::backdrop {background:#05080cd4}
 </style>
 </head>
@@ -141,7 +148,7 @@
   <div class="panel" id="panel-opp"></div>
 
   <div id="battlebar">
-    <div id="stage"><div class="head">対戦開始</div><div class="latest"></div><div id="feedback-host"></div></div>
+    <div id="stage"><div class="head">対戦開始</div><div class="latest"></div><div id="feedback-host"></div><div id="moment-host"></div></div>
     <div class="bb-actions">
       <button type="button" id="end-turn">ターン終了</button>
       <button type="button" id="log-btn" class="ghost">履歴</button>
@@ -197,6 +204,9 @@
 ・可決したら与党が総辞職（野党の勝ち）か解散（その場で選挙）を選ぶ。この解散は逆風で、新議席が12減る<br>
 ・解散総選挙: 宣言すると予告選挙。最速で4ラウンド以降、相手の手番を1回挟んで投開票。取り消せない<br>
 ・選挙の新議席（与党）＝ 56 ＋ 支持率差（与党−野党）×2（32〜68に収める）。50以下は過半数なしで野党の勝ち<br>
+<b>連携の例</b><br>
+・《公約発表》の反動は次の手番に来る。同じ手番に世論を1残して《公約の工程表》を出せば、反動を取り消せる。<br>
+・《野党共闘》で貯めた票は採決だけでなく《持ち回り演説》にも使える。選挙で支持を取り返すか、不信任の票を残すか。<br>
 <b>出来事</b><br>
 ・毎ラウンドの開始時に速報（出来事）が1件起きる
 </div><button type="button" class="ghost" id="help-close">閉じる</button></dialog>
@@ -210,12 +220,14 @@
 
 <script src="engine/engine.js"></script>
 <script src="cards.js"></script>
+<script src="floor.js"></script>
 <script src="rules.js"></script>
 <script src="ai.js"></script>
 <script src="results.js"></script>
 <script src="moments.js"></script>
 <script src="preview.js"></script>
 <script src="engine/readout.js"></script>
+<script src="engine/moment.js"></script>
 <script src="engine/feedback.js"></script>
 <script>
 "use strict";
@@ -225,7 +237,10 @@ const $ = id => document.getElementById(id);
 let game = null, PLAYER = "R", busy = false, lastLog = 0, prevMetrics = null;
 const Moments = window.SeikyokuMoments;
 const Readout=window.CardBattleReadout;
-Readout.preload(Object.values(Cards.buildCards()).filter(c=>c.type!=="E").map(c=>"assets/cards/"+c.id+".webp"));
+
+const spotlight=window.CardBattleMoment.create({host:$('moment-host'),motion:()=>document.documentElement.dataset.motion!=='reduced'});
+const artPath=c=>c.art||'assets/cards/'+c.id+'.webp';
+Readout.preload(Object.values(Cards.buildCards()).filter(c=>c.type!=="E").map(artPath));
 const feedback = window.CardBattleFeedback.create({host:$("feedback-host"),motion:()=>document.documentElement.dataset.motion!=="reduced"});
 let headline = "対戦開始", headlineEv = false;
 const logLines = [];
@@ -275,10 +290,11 @@ function scanLog() {
   for (; lastLog < game.state.log.length; lastLog++) {
     const e = game.state.log[lastLog];
     if (e.type === "resource") {
-      if (e.resource === "pledgeDue" && e.from===1 && e.to===0) openLog("R"+e.turn+" "+(e.owner==="R"?"与党":"野党")+"の手番開始：《公約発表》の反動");
+      if (openLine<0 && e.resource === "pledgeDue" && e.from===1 && e.to===0) openLog("R"+e.turn+" "+(e.owner==="R"?"与党":"野党")+"の手番開始：《公約発表》の反動");
       addDelta(e); continue;
     }
     if (e.type === "phase") { openLine = -1; turnSource = "R"+e.turn+" 手番開始"; continue; }
+    if(e.type==="floor.combo"){logLines.push("【連携】"+defs[e.card].name+"："+e.detail); continue;}
     if (e.type === "vote") {
       headline = e.passed ? "不信任案が可決" : "不信任案は否決";
       headlineEv = true;
@@ -339,9 +355,17 @@ function render() {
   const publicEvents=game.state.log.slice(cursor).filter(e=>["vote","play","phase","environment.play"].includes(e.type))
     .map(e=>e.type==="vote"?{type:e.type,total:e.total,passed:e.passed}:e.type==="play"?{type:e.type,player:e.player,name:game.cardDefs[e.card].name}:{type:e.type});
   const beat=Moments.shift(prevMetrics,now,publicEvents,PLAYER);
+  const combo=game.state.log.slice(cursor).filter(e=>e.type==='floor.combo').pop();
+  const v=publicEvents.find(e=>e.type==='vote'&&e.passed);
+  let flash=null;
+  if(!now.over && combo)flash={kind:'combo',title:game.cardDefs[combo.card].name,detail:(combo.player==='R'?'与党：':'野党：')+combo.detail};
+  else if(!now.over && v)flash={kind:'power',title:'不信任案、可決',detail:v.total+'票で採決。次は与党の最終判断。'};
+  else if(!now.over && prevMetrics && (now.r-now.o)*(prevMetrics.r-prevMetrics.o)<0)
+    flash={kind:'comeback',title:(now.r>now.o?'与党':'野党')+'が支持率で逆転',detail:'与党 '+now.r+' 対 野党 '+now.o+'。選挙の結果は未確定。'};
+  if(flash){feedback.clear();spotlight.show(flash);} else if(cursor<lastLog || now.over)spotlight.clear();
   prevMetrics=now;
   if(beat){
-    feedback.show(beat);
+    if(!flash)feedback.show(beat); else feedback.clear();
     if(beat.detail)logLines.push("【R"+now.round+" 時点の速報】"+beat.title+"　"+beat.detail+
       (beat.changes||[]).map(c=>"　"+c.label+" "+c.before+"→"+c.after).join(""));
   }
@@ -365,7 +389,7 @@ function render() {
         return '<button type="button" class="card t' + def.type + (def.ur ? " ur" : "") + (ok ? "" : " unplayable") + '" data-uid="' + c.uid + '">'
           + '<span class="card-top"><span class="badge">' + (def.type === "C" ? "共通" : def.type === "R" ? "与党" : "野党") + '</span><span class="cost">' + (def.cost ? def.cost.amount : 0) + "</span></span>"
           + '<span class="card-title cb-card-title">' + def.name + '</span>'
-          + '<span class="card-art" style="background:linear-gradient(135deg,' + (def.artFrom || "#333") + "," + (def.artTo || "#111") + ')"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.remove()"><span>' + (def.glyph || "政") + "</span></span>"
+          + '<span class="card-art" style="background:linear-gradient(135deg,' + (def.artFrom || "#333") + "," + (def.artTo || "#111") + ')"><img src="' + artPath(def) + '" alt="" onerror="this.remove()"><span>' + (def.glyph || "政") + "</span></span>"
           + '<span class="card-text">' + (def.text || "") + "</span></button>";
       }).join("") + "</div>";
   for (const p of [opp,me]) {
@@ -472,7 +496,7 @@ $("end-turn").onclick = () => {
 };
 
 function startGame(side) {
-  feedback.clear(); prevMetrics=null; PLAYER = side;
+  feedback.clear(); spotlight.clear(); prevMetrics=null; PLAYER = side;
   game = Engine.createGame({
     rules: Rules.buildRules(Cards.buildDeckIds, Cards.buildEventIds()),
     cardDefs: Cards.buildCards(),

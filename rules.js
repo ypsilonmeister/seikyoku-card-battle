@@ -28,6 +28,7 @@
  */
 (function (global) {
 
+const Floor=typeof module!=='undefined' && module.exports?require('./floor'):global.SeikyokuFloor;
 const CONFIG = { rounds: 12, supportInit: 20, stabilityInit: 10, unityInit: 1, voteLine: 6, electionMinRound: 4, seatBase: 56, voteSeatBase: 44, handFloor: 3 };
 
 function player(game, id) { return game.playerById(id); }
@@ -41,7 +42,7 @@ function addShaken(game, actor, amount) {
   if (amount > 0 && shared(game, 'shieldShk') >= 1) { setShared(game, 'shieldShk', 0); return; }
   if (amount < 0 && shared(game, 'pendingVote') >= 1 && actor && actor.id === 'R') {
     const room = Math.max(0, 2 - shared(game, 'voteCutUsed'));
-    const cut = Math.min(room, -amount);
+    const cut = Math.min(room, -amount, shared(game, 'shaken'));
     addShared(game, 'voteCutUsed', cut);
     amount = -cut;
   }
@@ -166,6 +167,13 @@ function buildRules(deckFor, eventIds) {
     deckFor: deckFor,
     reactions: [],
     handlers: {
+      floorCard(game,ctx,e) {
+        const a=ctx.actor, s=game.state.shared.resources;
+        const fx=Floor.plan(e.floorId,a.resources,game.opponentsOf(a)[0].resources,s);
+        if(fx.shaken)addShaken(game,a,fx.shaken);
+        for(const k of ['support','pledgeDue','shieldSup','stability','unity','shieldShk'])if(fx[k])game.addResource(a,k,fx[k]);
+        if(fx.combo)game.state.log.push({turn:game.state.turn,type:'floor.combo',player:a.id,card:e.floorId,detail:fx.combo});
+      },
       addShaken: function (game, ctx, effect) { addShaken(game, ctx.actor, effect.amount || 0); },
       damageSupport: function (game, ctx, effect) {
         const targets = game.opponentsOf(ctx.actor);

@@ -28,7 +28,8 @@ test('election totals identify both parties and explain a tied seat count', () =
   assert.equal(display(50), '与党50・野党50議席、与党は過半数に届かず');
 });
 test('the simulator labels the opposition win with the same seat split', () => {
-  const result = playOne(1031);
+  // Same 48–52 outcome, naturally reached by the new 30-card deck.
+  const result = playOne(1017);
   assert.equal(result.winner, 'O');
   assert.equal(result.how, '選挙（与党48・野党52議席）');
 });
