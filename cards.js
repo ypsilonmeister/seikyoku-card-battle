@@ -18,6 +18,9 @@ function cost(n) { return { resource: 'energy', amount: n }; }
 // without external image assets. (Raster art can replace this later
 // per card, the same way jinken swapped its art in.)
 const ART = {
+  schedule: ['程','#9b7346','#372918'], roundtable:['卓','#277263','#12342d'],
+  memorandum:['覚','#476999','#1c2a3c'], rollcall:['点','#365d74','#192c3a'],
+  relay:['継','#a95843','#432321'], transcript:['録','#835886','#342138'],
   poll:     ['調', '#3d6fb4', '#16283f'],
   speech:   ['演', '#b4532a', '#4a2110'],
   policy:   ['策', '#2a7a6b', '#10332c'],
@@ -164,6 +167,15 @@ function buildCards() {
       effects: [{ op: 'custom', handler: 'debate', scoreHint: 7 }] },
   };
 
+  // One copy replaces a duplicate, never a special or the final copy of an older card.
+  for(const [id,name,type,n,text] of [
+    ['schedule','公約の工程表','C',1,'支持率+1。公約の反動が残っていれば取り消し、安定度+1。'],
+    ['roundtable','円卓協議','C',2,'安定度+1。安定度8以下で反論会見の盾があれば、盾を使って代わりに+3。'],
+    ['memorandum','連立の覚書','R',2,'動揺−1。共闘があれば大臣答弁の盾を共闘−1と交換。'],
+    ['rollcall','議場の点呼','R',2,'動揺−1。採決の応手で6票を5票に減らせたら支持率+2。'],
+    ['relay','持ち回り演説','O',2,'支持率+1。2点以上の劣勢で共闘2以上なら、共闘を1使い代わりに支持率+4。'],
+    ['transcript','議事録の照合','O',2,'動揺+1。大臣答弁に防がれたら、代わりに野党の支持率+2。']
+  ]) defs[id]={id,name,type,cost:cost(n),text,art:'assets/cards/'+id+'.svg',effects:[{op:'custom',handler:'floorCard',floorId:id}]};
   // --- event deck (出来事): fired by the environment phase, once per round ---
   const EV = function (id, name, headline) {
     defs[id] = { id: id, name: name, type: 'E', headline: headline,
@@ -205,7 +217,13 @@ function expand(recipe, override) {
   }
   return out;
 }
-function buildDeckIds(playerId) { return expand(DECK_RECIPE[playerId], COMMON_OVERRIDE[playerId]); }
+function buildDeckIds(playerId) {
+  const deck=expand(DECK_RECIPE[playerId],COMMON_OVERRIDE[playerId]);
+  const pairs=[['speech','schedule'],['negative','roundtable']].concat(playerId==='R'?
+    [['reshuffle','memorandum'],['unityChk','rollcall']]:[['policy','relay'],['pursue','transcript']]);
+  for(const [oldCard,newCard] of pairs)deck[deck.lastIndexOf(oldCard)]=newCard;
+  return deck;
+}
 function buildEventIds() {
   return ['evGaffe','evSlush','evNoMemory','evFaction','evRambling','evTax',
     'evBoomerang','evBoycott','evSpat','evNitpick','evNoPlan','evLateNotice',
