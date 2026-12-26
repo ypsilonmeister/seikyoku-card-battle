@@ -127,6 +127,24 @@
     .hdr-toggle,#turn-badge {white-space:nowrap;padding:3px 5px;font-size:10px}
   }
   dialog::backdrop {background:#05080cd4}
+  .result-actions {display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end}
+  #result-replay {min-height:42px;background:#dfbf75;color:#201607;border:0;border-radius:7px;font-weight:800;padding:8px 16px;cursor:pointer}
+  /* 画像が読めた札は、題字を重ねない（読めないときだけ題字が残る） */
+  .card-art img + span {visibility:hidden}
+  #stage .latest {display:flex;flex-direction:column-reverse;flex-wrap:wrap;height:47px;max-height:47px;overflow:hidden;white-space:normal}
+  #stage .latest > div {width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  /* 高さに余裕があるスマホは札と文字を大きくする */
+  @media (max-width:639px) and (min-height:730px) {
+    .card {width:108px;min-height:150px}
+    .card-title {font-size:12.5px}
+    .card-art {height:44px}
+    .card-text {font-size:11px}
+  }
+  @media (max-width:639px) and (min-height:820px) {
+    .card {width:118px;min-height:184px}
+    .card-art {height:72px}
+    .card-text {font-size:11.5px}
+  }
 </style>
 </head>
 <body>
@@ -216,7 +234,7 @@
   <div class="preview-actions"><button type="button" class="ghost" id="card-cancel" autofocus>手札に戻る</button>
   <button type="button" id="card-commit">発動する</button></div>
 </dialog>
-<dialog id="result-modal"><h2 id="result-title"></h2><p id="result-body"></p><button type="button" class="ghost" id="result-close">閉じる</button></dialog>
+<dialog id="result-modal"><h2 id="result-title"></h2><p id="result-body"></p><div class="result-actions"><button type="button" id="result-replay" autofocus>もう一度対戦する</button><button type="button" class="ghost" id="result-close">盤面を見る</button></div></dialog>
 
 <script src="engine/engine.js"></script>
 <script src="cards.js"></script>
@@ -404,8 +422,11 @@ function render() {
   const head = document.querySelector("#stage .head");
   head.textContent = headline; head.className = "head" + (headlineEv ? " ev" : "");
   const latest = document.querySelector("#stage .latest");
-  latest.textContent = logLines.slice(-3).join("\n");
-  latest.scrollTop = latest.scrollHeight; // 欄に収まらないときは最新の行を見せる
+  // 新しい順に並べ、下から積む。収まらない古い記録は行の途中で切らず丸ごと隠す
+  latest.textContent = "";
+  for (const line of logLines.slice(-3).reverse()) {
+    const entry = document.createElement("div"); entry.textContent = line; latest.appendChild(entry);
+  }
   $("end-turn").disabled = busy || game.state.over || game.currentPlayer().id !== PLAYER || s.finalChoice >= 1;
   $("final-choice").style.display = (s.finalChoice >= 1 && PLAYER === "R" && !game.state.over) ? "flex" : "none";
   $("status").textContent = game.state.over ? resultText()
@@ -434,6 +455,7 @@ function showResult() {
   $("result-modal").showModal();
 }
 $("result-close").onclick = () => $("result-modal").close();
+$("result-replay").onclick = () => location.reload();
 $("log-btn").onclick = () => { $("log").textContent = logLines.join("\n"); $("log-modal").showModal(); };
 $("log-close").onclick = () => $("log-modal").close();
 $("intro-help").onclick = $("help-btn").onclick = () => $("help-modal").showModal();
