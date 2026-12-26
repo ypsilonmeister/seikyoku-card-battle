@@ -191,10 +191,11 @@
 <script src="cards.js"></script>
 <script src="rules.js"></script>
 <script src="ai.js"></script>
+<script src="results.js"></script>
 <script>
 "use strict";
 const Engine = window.CardBattleEngine, Ai = window.SeikyokuAi;
-const Cards = window.SeikyokuCards, Rules = window.SeikyokuRules;
+const Cards = window.SeikyokuCards, Rules = window.SeikyokuRules, Results = window.SeikyokuResults;
 const $ = id => document.getElementById(id);
 let game = null, PLAYER = "R", busy = false, lastLog = 0, prevMetrics = null;
 let headline = "対戦開始", headlineEv = false;
@@ -332,7 +333,7 @@ function render() {
   scanLog(); showPills();
   const s = game.state.shared.resources;
   const opp = game.playerById(PLAYER === "R" ? "O" : "R"), me = game.playerById(PLAYER);
-  $("turn-badge").textContent = game.state.turn <= 12 ? "第" + game.state.turn + "ラウンド" : game.state.over && s.pendingVote < 1 && s.endVia === 3 ? "会期末" : "会期延長";
+  $("turn-badge").textContent = Results.roundLabel(game, Rules.CONFIG.rounds);
   $("shared").innerHTML =
     '<span data-metric="shared:stability">政情安定度 <b>' + s.stability + '</b></span>' + bar(s.stability, 10, "#ffb84d")
     + (s.stability <= 2 ? '<span style="color:#ff6b6b;font-weight:800">危機</span>' : s.stability <= 4 ? '<span style="color:#ffb84d;font-weight:800">緊張</span>' : "")
@@ -379,9 +380,9 @@ function resultText() {
   const w = game.state.winner, s = game.state.shared.resources;
   if (w === "all-lose") return "クーデター ― 両者敗北";
   const name = w === "R" ? "与党" : "野党";
-  if (s.endVia === 1) return name + "の勝ち ― 選挙で " + (w === "R" ? s.lastSeats : 100 - s.lastSeats) + " 議席";
+  if (s.endVia === 1) return name + "の勝ち ― 選挙（" + Results.electionScore(game) + "）";
   if (s.endVia === 2) return "野党の勝ち ― 不信任可決を受けて内閣総辞職";
-  if (s.endVia === 3) return name + "の勝ち ― 任期満了の総選挙で " + (w === "R" ? s.lastSeats : 100 - s.lastSeats) + " 議席";
+  if (s.endVia === 3) return name + "の勝ち ― 任期満了の総選挙（" + Results.electionScore(game) + "）";
   const R = game.playerById("R"), O = game.playerById("O");
   if (R.resources.support <= 0) return "野党の勝ち ― 与党の支持率が0";
   if (O.resources.support <= 0) return "与党の勝ち ― 野党の支持率が0";
@@ -391,7 +392,7 @@ let resultShown = false;
 function showResult() {
   if (resultShown) return; resultShown = true;
   $("result-title").textContent = resultText();
-  $("result-body").textContent = game.state.shared.resources.endVia === 3 ? "会期末の総選挙で決着しました。" : "第" + Math.min(12, game.state.turn) + "ラウンドで決着しました。";
+  $("result-body").textContent = Results.roundLabel(game, Rules.CONFIG.rounds) + "で決着しました。";
   $("result-modal").showModal();
 }
 $("result-close").onclick = () => $("result-modal").close();

@@ -8,11 +8,12 @@ const Engine = require('./engine/engine.js');
 const Cards = require('./cards.js');
 const Rules = require('./rules.js');
 const Ai = require('./ai.js');
+const Results = require('./results.js');
 
 function classify(game) {
   const st = game.state, s = st.shared.resources;
   if (st.winner === 'all-lose') return 'クーデター（両者敗北）';
-  if (s.endVia === 1) return '選挙（' + s.lastSeats + '議席）';
+  if (s.endVia === 1) return '選挙（' + Results.electionScore(game) + '）';
   if (s.endVia === 2) return '不信任可決→総辞職';
   if (s.endVia === 3) return '任期満了の総選挙';
   const R = game.playerById('R'), O = game.playerById('O');
