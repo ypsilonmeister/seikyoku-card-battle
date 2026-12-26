@@ -2,7 +2,7 @@
 // Browser integration: run with Playwright available; optional CHROMIUM_EXECUTABLE.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-(async()=>{const b=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage'],headless:true});const url=require('node:url').pathToFileURL(require('node:path').resolve(__dirname,'../index.html')).href;const cases=[['R',360,740,13],['O',390,844,82],['O',1363,936,1001],['R',390,844,14]];
+(async()=>{const b=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage'],headless:true});const url=process.env.TEST_PAGE_URL||require('node:url').pathToFileURL(require('node:path').resolve(__dirname,'../index.html')).href;const cases=[['R',360,740,13],['O',390,844,82],['O',1363,936,1001],['R',390,844,14]];
 try {for(const [side,w,h,seed] of cases){
  const p=await b.newPage({viewport:{width:w,height:h},reducedMotion:'reduce'}),errors=[],casesSeen=[];
  p.on('pageerror',e=>errors.push(e.message));p.on('requestfailed',x=>errors.push(x.url()+':'+x.failure()?.errorText));await p.addInitScript((seed)=>{
@@ -10,7 +10,7 @@ try {for(const [side,w,h,seed] of cases){
    const orig=window.setTimeout;window.setTimeout=(f,ms,...a)=>orig(f,ms===500||ms===650?10:ms,...a);
    localStorage.setItem('seikyoku.sound','off');
  },seed);
- await p.goto(url);await p.locator('#pick-'+side).click();await p.waitForTimeout(80);
+ await p.goto(url);await p.locator('#intro-help').click();assert(await p.locator('#help-modal').isVisible());await p.keyboard.press('Escape');assert(await p.locator('#overlay').isVisible());await p.locator('#pick-'+side).click();await p.waitForTimeout(80);
  await p.evaluate(()=>{window.notices=[];const l=document.querySelector('.cb-feedback-live');new MutationObserver(()=>{if(l.textContent)notices.push(l.textContent)}).observe(l,{childList:true,characterData:true,subtree:true})});
  await p.locator('#help-btn').focus();await p.keyboard.press('Enter');assert(await p.locator('#help-modal').isVisible());await p.keyboard.press('Escape');assert(!(await p.locator('#help-modal').isVisible()));
  for(let step=0;step<32&&!(await p.locator('#result-modal').isVisible());step++){
@@ -21,7 +21,8 @@ try {for(const [side,w,h,seed] of cases){
    if(await p.locator('#result-modal').isVisible())break;
    const all=p.locator('#my-hand .card:not(.unplayable)');if(!(await all.count()))break;
    const special=all.filter({hasText:side==='R'?'解散総選挙':'不信任案'});await (await special.count()?special.first():all.first()).click();
-   const v=await p.evaluate(()=>({shown:!document.querySelector('.cb-feedback').hidden,motion:document.querySelector('.cb-feedback').dataset.motion,pe:getComputedStyle(document.querySelector('.cb-feedback')).pointerEvents,n:document.querySelector('#deadline')?.textContent}));if(v.shown){assert.equal(v.motion,'false');assert.equal(v.pe,'none');}if(v.n)casesSeen.push(v.n);
+   assert(await p.locator('#card-modal').isVisible());assert(await p.locator('#card-commit').isEnabled());await p.locator('#card-commit').click();
+   const v=await p.evaluate(()=>({shown:!document.querySelector('.cb-feedback').hidden,motion:document.querySelector('.cb-feedback').dataset.motion,pe:getComputedStyle(document.querySelector('.cb-feedback')).pointerEvents,n:document.querySelector('#deadline')?.textContent}));if(v.shown){const place=await p.evaluate(()=>{const f=document.querySelector('.cb-feedback').getBoundingClientRect(),s=document.querySelector('#shared').getBoundingClientRect(),o=document.querySelector('#panel-opp').getBoundingClientRect(),h=document.querySelector('#my-hand').getBoundingClientRect();return f.top>=s.bottom&&f.top>=o.bottom&&f.bottom<=h.top});assert(place,'cue overlaps status/hand');assert.equal(v.motion,'false');assert.equal(v.pe,'none');}if(v.n)casesSeen.push(v.n);
   }
   if(!(await p.locator('#result-modal').isVisible())&&!(await p.locator('#end-turn').isDisabled())){await p.locator('#end-turn').click();await p.waitForTimeout(50);}
  }
